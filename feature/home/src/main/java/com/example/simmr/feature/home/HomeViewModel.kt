@@ -61,6 +61,6 @@ internal class HomeViewModelFactory(
 internal object HomeCopy {
     const val UNKNOWN_ERROR = "Something went wrong. Please try again."
     const val TITLE = "Simmr"
-    const val SUBTITLE = "Paste a recipe or just type a dish name — let's get cooking."
+    const val SUBTITLE = "Scan, import, paste, or type a recipe — let's get cooking."
     const val PLACEHOLDER = "Paste a full recipe, or just type a dish name like \"spicy chicken curry\"."
 }

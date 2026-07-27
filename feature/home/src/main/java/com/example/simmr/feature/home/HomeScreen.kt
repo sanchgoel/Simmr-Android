@@ -25,7 +25,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Key
@@ -44,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -76,20 +82,26 @@ fun HomeRoute(
 ) {
     val context = LocalContext.current
     val settings = remember(context) { SettingsStore(context) }
-    val factory = remember(context, repository) {
-        HomeViewModelFactory(repository ?: OpenAIRecipeRepository(context), settings)
+    val resolvedRepository = remember(context, repository) {
+        repository ?: OpenAIRecipeRepository(context)
+    }
+    val factory = remember(resolvedRepository) {
+        HomeViewModelFactory(resolvedRepository, settings)
     }
     val viewModel: HomeViewModel = viewModel(
         key = "simmr-home-${repository?.javaClass?.name ?: "default"}",
         factory = factory,
     )
     var showSettings by remember { mutableStateOf(false) }
+    var importSource by remember { mutableStateOf<RecipeImportSource?>(null) }
 
     HomeScreen(
         state = viewModel.state,
         onInputChange = viewModel::updateInput,
         onToggleOptimization = viewModel::toggle,
         onGenerate = { viewModel.generate(onRecipeGenerated) },
+        onScanRecipe = { importSource = RecipeImportSource.CAMERA },
+        onImportPhotos = { importSource = RecipeImportSource.PHOTOS },
         onSettings = { showSettings = true },
     )
     if (showSettings) {
@@ -102,6 +114,18 @@ fun HomeRoute(
             },
         )
     }
+    importSource?.let { source ->
+        RecipeImportFlow(
+            initialSource = source,
+            optimizations = viewModel.state.optimizations,
+            repository = resolvedRepository,
+            onRecipeReady = {
+                importSource = null
+                onRecipeGenerated(it)
+            },
+            onCancel = { importSource = null },
+        )
+    }
 }
 
 @Composable
@@ -110,6 +134,8 @@ private fun HomeScreen(
     onInputChange: (String) -> Unit,
     onToggleOptimization: (RecipeOptimization) -> Unit,
     onGenerate: () -> Unit,
+    onScanRecipe: () -> Unit,
+    onImportPhotos: () -> Unit,
     onSettings: () -> Unit,
 ) {
     Box(
@@ -130,19 +156,53 @@ private fun HomeScreen(
                 }
                 IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Settings", tint = SimmrColors.TextDark) }
                 }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(SimmrSpacing.Xs),
+                ) {
+                    ImportOptionButton(
+                        title = "Scan with Camera",
+                        icon = Icons.Rounded.CameraAlt,
+                        onClick = onScanRecipe,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ImportOptionButton(
+                        title = "Import Photos",
+                        icon = Icons.Rounded.AddPhotoAlternate,
+                        onClick = onImportPhotos,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 SimmrTextArea(value = state.input, onValueChange = onInputChange, placeholder = HomeCopy.PLACEHOLDER)
                 Column(verticalArrangement = Arrangement.spacedBy(SimmrSpacing.Xs)) {
-                    Text("Optimize this recipe", style = SimmrTextStyles.Headline, color = SimmrColors.TextDark)
+                    Text("Select what to optimize", style = SimmrTextStyles.Headline, color = SimmrColors.TextDark)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(SimmrSpacing.Xs), verticalArrangement = Arrangement.spacedBy(SimmrSpacing.Xs)) {
                         RecipeOptimization.entries.forEach { option ->
                             val selected = option in state.optimizations
+                            val interactionSource = remember { MutableInteractionSource() }
+                            val pressed by interactionSource.collectIsPressedAsState()
                             Surface(
                                 onClick = { onToggleOptimization(option) },
+                                modifier = Modifier.scale(if (pressed) 0.94f else 1f),
                                 shape = RoundedCornerShape(SimmrRadius.Pill),
-                                color = if (selected) SimmrColors.Coral else SimmrColors.CreamCard,
-                                contentColor = if (selected) androidx.compose.ui.graphics.Color.White else SimmrColors.TextDark,
-                                border = if (selected) null else BorderStroke(SimmrStroke.Regular, SimmrColors.Border),
-                            ) { Text(option.label, Modifier.padding(horizontal = SimmrSpacing.Sm, vertical = SimmrSpacing.Xs), style = SimmrTextStyles.Footnote) }
+                                color = if (selected) SimmrColors.Coral else SimmrColors.Tint,
+                                contentColor = if (selected) androidx.compose.ui.graphics.Color.White else SimmrColors.Coral,
+                                border = if (selected) null else BorderStroke(SimmrStroke.Regular, SimmrColors.Coral.copy(alpha = 0.35f)),
+                                interactionSource = interactionSource,
+                            ) {
+                                Row(
+                                    Modifier.padding(horizontal = SimmrSpacing.Sm, vertical = SimmrSpacing.Xs),
+                                    horizontalArrangement = Arrangement.spacedBy(SimmrSpacing.Xxs),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.AddCircle,
+                                        null,
+                                        Modifier.size(16.dp),
+                                    )
+                                    Text(option.label, style = SimmrTextStyles.Footnote)
+                                }
+                            }
                         }
                     }
                 }
@@ -172,6 +232,32 @@ private fun HomeScreen(
         }
         if (state.isGenerating) {
             RecipeGeneratingOverlay()
+        }
+    }
+}
+
+@Composable
+private fun ImportOptionButton(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(SimmrRadius.Md),
+        color = SimmrColors.CreamCard,
+        contentColor = SimmrColors.TextDark,
+        border = BorderStroke(SimmrStroke.Regular, SimmrColors.Border),
+    ) {
+        Column(
+            Modifier.padding(horizontal = SimmrSpacing.Xs, vertical = SimmrSpacing.Sm),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(SimmrSpacing.Xxs),
+        ) {
+            Icon(icon, null, tint = SimmrColors.Coral)
+            Text(title, style = SimmrTextStyles.Footnote)
         }
     }
 }

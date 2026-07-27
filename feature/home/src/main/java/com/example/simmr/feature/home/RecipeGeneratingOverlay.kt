@@ -20,7 +20,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,12 +51,16 @@ import com.example.simmr.core.designsystem.theme.SimmrTextStyles
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun RecipeGeneratingOverlay(modifier: Modifier = Modifier) {
+internal fun RecipeGeneratingOverlay(
+    modifier: Modifier = Modifier,
+    progress: ImportPhase? = null,
+    messages: List<String> = GeneratingCopy.MESSAGES,
+) {
     var messageIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(messages) {
         while (true) {
             delay(GeneratingAnimationConstants.MESSAGE_INTERVAL_MS)
-            messageIndex = (messageIndex + 1) % GeneratingCopy.MESSAGES.size
+            messageIndex = (messageIndex + 1) % messages.size
         }
     }
 
@@ -66,20 +73,48 @@ internal fun RecipeGeneratingOverlay(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(SimmrSpacing.Lg),
         ) {
             SimmeringPotAnimation(Modifier.size(160.dp))
-            AnimatedContent(
-                targetState = messageIndex,
-                transitionSpec = {
-                    fadeIn(tween(GeneratingAnimationConstants.MESSAGE_FADE_MS)) togetherWith
-                        fadeOut(tween(GeneratingAnimationConstants.MESSAGE_FADE_MS))
-                },
-                label = "generating-message",
-            ) { index ->
-                Text(
-                    text = GeneratingCopy.MESSAGES[index],
-                    style = SimmrTextStyles.Headline,
-                    color = SimmrColors.TextDark,
-                    textAlign = TextAlign.Center,
-                )
+            if (progress is ImportPhase.ReadingImages) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(SimmrSpacing.Sm),
+                ) {
+                    Text(
+                        if (progress.completed < progress.total) "Reading images…"
+                        else "Extracting text…",
+                        style = SimmrTextStyles.Headline,
+                        color = SimmrColors.TextDark,
+                    )
+                    LinearProgressIndicator(
+                        progress = {
+                            progress.completed.toFloat() / progress.total.coerceAtLeast(1)
+                        },
+                        modifier = Modifier.width(200.dp),
+                        color = SimmrColors.Coral,
+                        trackColor = SimmrColors.Tint,
+                    )
+                    Text(
+                        "${progress.completed} of ${progress.total}",
+                        style = SimmrTextStyles.Footnote,
+                        color = SimmrColors.TextMuted,
+                    )
+                }
+            } else {
+                AnimatedContent(
+                    targetState = messageIndex,
+                    transitionSpec = {
+                        fadeIn(tween(GeneratingAnimationConstants.MESSAGE_FADE_MS)) togetherWith
+                            fadeOut(tween(GeneratingAnimationConstants.MESSAGE_FADE_MS))
+                    },
+                    label = "generating-message",
+                ) { index ->
+                    Text(
+                        text = messages[index],
+                        modifier = Modifier.padding(horizontal = SimmrSpacing.Xl),
+                        style = SimmrTextStyles.Headline,
+                        color = SimmrColors.TextDark,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }
