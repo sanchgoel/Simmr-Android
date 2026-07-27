@@ -39,4 +39,27 @@ class CookingTimerTest {
         assertEquals(90, timer.totalSeconds)
         assertEquals(90, timer.remaining(0))
     }
+
+    @Test fun `duration can be reduced below suggested time while running`() {
+        val timer = CookingTimer(300)
+        timer.start(1_000)
+        timer.subtractMinute(1_000)
+        assertTrue(timer.isRunning)
+        assertEquals(240, timer.totalSeconds)
+        assertEquals(240, timer.remaining(1_000))
+        repeat(3) { timer.subtractMinute(1_000) }
+        assertEquals(60, timer.totalSeconds)
+        assertFalse(timer.canSubtractMinute)
+    }
+
+    @Test fun `restored running timer continues from wall clock deadline`() {
+        val timer = CookingTimer(
+            suggestedSeconds = 300,
+            restoredTotalSeconds = 240,
+            restoredRemainingSeconds = 180,
+            restoredDeadlineMillis = 181_000,
+        )
+        assertTrue(timer.isRunning)
+        assertEquals(120, timer.remaining(61_000))
+    }
 }

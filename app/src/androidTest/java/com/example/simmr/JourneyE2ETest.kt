@@ -16,10 +16,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.example.simmr.core.data.RecipeRepository
 import com.example.simmr.core.data.SettingsStore
+import com.example.simmr.core.data.CookingSessionStore
 import com.example.simmr.core.designsystem.theme.SimmrTheme
 import com.example.simmr.core.model.Ingredient
 import com.example.simmr.core.model.Recipe
 import com.example.simmr.core.model.RecipeStep
+import com.example.simmr.core.model.CookingSession
 import com.example.simmr.feature.cooking.CookingScreen
 import com.example.simmr.feature.home.HomeRoute
 import com.example.simmr.feature.recipe.RecipeOverviewScreen
@@ -33,15 +35,30 @@ class JourneyE2ETest {
 
     @Test fun overviewToCookingToFinish() {
         var stage by mutableStateOf("home")
+        val sessionStore = CookingSessionStore(compose.activity).also { it.clear() }
+        var activeSession by mutableStateOf<CookingSession?>(null)
         compose.setContent {
             SimmrTheme {
                 when (stage) {
-                    "home" -> HomeRoute(onRecipeGenerated = { stage = "overview" }, repository = FakeRepository(sample))
+                    "home" -> HomeRoute(
+                        onOpenSession = {
+                            activeSession = it
+                            stage = "overview"
+                        },
+                        repository = FakeRepository(sample),
+                        sessionStore = sessionStore,
+                    )
                     "overview" -> RecipeOverviewScreen(sample, {}, { stage = "cooking" })
-                    else -> CookingScreen(sample, {}, { stage = "finished" })
+                    else -> CookingScreen(
+                        session = activeSession!!.restarted().copy(recipe = sample),
+                        sessionStore = sessionStore,
+                        onBack = {},
+                        onFinish = { stage = "finished" },
+                    )
                 }
             }
         }
+        compose.onNodeWithText("Paste Recipe").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("tomato pasta")
         compose.onNodeWithText("tomato pasta").assertIsDisplayed()
         compose.onNodeWithTag("generate_recipe").assertIsDisplayed().assertIsEnabled().performClick()
@@ -56,19 +73,26 @@ class JourneyE2ETest {
         compose.onNodeWithText("Unit Converter").assertIsDisplayed()
         compose.onNodeWithTag("converter_done").assertIsDisplayed().performClick()
         compose.onNodeWithText("Unit Converter").assertDoesNotExist()
-        compose.onNodeWithText("Timer").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("1 min").assertIsDisplayed()
-        compose.onNodeWithText("Start").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1:00").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Start Timer").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Finish").performClick()
         compose.runOnIdle { assertEquals("finished", stage) }
     }
 
     @Test fun savedApiKeyPromptDisappearsImmediately() {
         val settings = SettingsStore(compose.activity)
+        val sessionStore = CookingSessionStore(compose.activity).also { it.clear() }
         settings.clearApiKey()
         compose.setContent {
-            SimmrTheme { HomeRoute(onRecipeGenerated = {}, repository = FakeRepository(sample)) }
+            SimmrTheme {
+                HomeRoute(
+                    onOpenSession = {},
+                    repository = FakeRepository(sample),
+                    sessionStore = sessionStore,
+                )
+            }
         }
+        compose.onNodeWithText("Paste Recipe").performClick()
         compose.onNodeWithText("Add your OpenAI API key to generate recipes").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Settings").performScrollTo().performClick()
         compose.onNodeWithTag("api_key_input").performTextInput("sk-test-key")

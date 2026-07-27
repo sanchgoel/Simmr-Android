@@ -7,6 +7,42 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object RecipeJson {
+    fun encode(recipe: Recipe): String = JSONObject()
+        .put("title", recipe.title)
+        .put("description", recipe.description ?: JSONObject.NULL)
+        .put("servings", recipe.servings)
+        .put("prepTimeMinutes", recipe.prepTimeMinutes ?: JSONObject.NULL)
+        .put("cookTimeMinutes", recipe.cookTimeMinutes ?: JSONObject.NULL)
+        .put("caloriesPerServing", recipe.caloriesPerServing ?: JSONObject.NULL)
+        .put("optimizationSummary", recipe.optimizationSummary ?: JSONObject.NULL)
+        .put("difficulty", recipe.difficulty ?: JSONObject.NULL)
+        .put("cuisine", recipe.cuisine ?: JSONObject.NULL)
+        .put("mealType", JSONArray(recipe.mealType))
+        .put("dietaryTags", JSONArray(recipe.dietaryTags))
+        .put("ingredients", JSONArray(recipe.ingredients.map { ingredient ->
+            JSONObject()
+                .put("name", ingredient.name)
+                .put("quantity", ingredient.quantity ?: JSONObject.NULL)
+                .put("unit", ingredient.unit ?: JSONObject.NULL)
+                .put("section", ingredient.section ?: JSONObject.NULL)
+                .put("optional", ingredient.optional)
+                .put("prep", ingredient.prep ?: JSONObject.NULL)
+        }))
+        .put("steps", JSONArray(recipe.steps.map { step ->
+            JSONObject()
+                .put("stepNumber", step.stepNumber)
+                .put("title", step.title)
+                .put("instruction", step.instruction)
+                .put("ingredientsUsed", JSONArray(step.ingredientsUsed))
+                .put("timerSeconds", step.timerSeconds ?: JSONObject.NULL)
+                .put("tips", step.tips ?: JSONObject.NULL)
+                .put("cookware", step.cookware ?: JSONObject.NULL)
+                .put("heatLevel", step.heatLevel ?: JSONObject.NULL)
+                .put("lid", step.lid ?: JSONObject.NULL)
+                .put("visualCue", step.visualCue ?: JSONObject.NULL)
+        }))
+        .toString()
+
     fun decode(json: String): Recipe {
         val root = JSONObject(json)
         return Recipe(

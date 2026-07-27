@@ -14,6 +14,11 @@ class RecipeJsonTest {
         assertNull(recipe.optimizationSummary)
     }
 
+    @Test fun `recipe round trips for cooking session persistence`() {
+        val recipe = RecipeJson.decode(RECIPE_JSON)
+        assertEquals(recipe, RecipeJson.decode(RecipeJson.encode(recipe)))
+    }
+
     private companion object {
         const val RECIPE_JSON = """{
           "title":"Tomato Pasta","description":null,"servings":2,

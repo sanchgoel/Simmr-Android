@@ -32,7 +32,9 @@ import com.example.simmr.core.designsystem.theme.SimmrColors
 import com.example.simmr.core.designsystem.theme.SimmrTextStyles
 import com.example.simmr.core.designsystem.theme.SimmrTheme
 import com.example.simmr.core.model.AppConstants
-import com.example.simmr.core.model.Recipe
+import com.example.simmr.core.model.CookingSession
+import com.example.simmr.core.model.CookingSessionStatus
+import com.example.simmr.core.data.CookingSessionStore
 import com.example.simmr.feature.cooking.CookingScreen
 import com.example.simmr.feature.home.HomeRoute
 import com.example.simmr.feature.onboarding.data.OnboardingStatus
@@ -47,21 +49,38 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
-        setContent { SimmrTheme { SimmrApp(OnboardingStatus.isComplete(this)) } }
+        val sessionStore = CookingSessionStore(this)
+        setContent {
+            SimmrTheme {
+                SimmrApp(
+                    initiallyOnboarded = OnboardingStatus.isComplete(this),
+                    sessionStore = sessionStore,
+                    restoredSession = sessionStore.active(),
+                )
+            }
+        }
     }
 }
 
 private sealed interface AppScreen {
     data object Home : AppScreen
-    data class Overview(val recipe: Recipe) : AppScreen
-    data class Cooking(val recipe: Recipe) : AppScreen
+    data class Overview(val session: CookingSession) : AppScreen
+    data class Cooking(val session: CookingSession) : AppScreen
 }
 
 @Composable
-private fun SimmrApp(initiallyOnboarded: Boolean) {
+private fun SimmrApp(
+    initiallyOnboarded: Boolean,
+    sessionStore: CookingSessionStore,
+    restoredSession: CookingSession?,
+) {
     var launchComplete by remember { mutableStateOf(false) }
     var onboardingComplete by remember { mutableStateOf(initiallyOnboarded) }
-    var screen by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
+    var screen by remember {
+        mutableStateOf<AppScreen>(
+            restoredSession?.let { AppScreen.Cooking(it) } ?: AppScreen.Home,
+        )
+    }
     AnimatedContent(
         targetState = launchComplete,
         modifier = Modifier.fillMaxSize(),
@@ -77,21 +96,38 @@ private fun SimmrApp(initiallyOnboarded: Boolean) {
             label = "navigation",
         ) { destination ->
             when (destination) {
-                AppScreen.Home -> HomeRoute(onRecipeGenerated = { screen = AppScreen.Overview(it) })
-                is AppScreen.Overview -> RecipeOverviewScreen(destination.recipe, { screen = AppScreen.Home }) {
-                    screen = AppScreen.Cooking(it)
+                AppScreen.Home -> HomeRoute(
+                    sessionStore = sessionStore,
+                    onOpenSession = { session ->
+                        screen = when (session.status) {
+                            CookingSessionStatus.ACTIVE, CookingSessionStatus.PAUSED ->
+                                AppScreen.Cooking(session)
+                            CookingSessionStatus.NOT_STARTED, CookingSessionStatus.COMPLETED ->
+                                AppScreen.Overview(session)
+                        }
+                    },
+                )
+                is AppScreen.Overview -> RecipeOverviewScreen(destination.session.recipe, { screen = AppScreen.Home }) { scaled ->
+                    val cookingSession = destination.session.restarted().copy(
+                        recipe = scaled,
+                        servings = scaled.servings,
+                        timerRemainingSeconds = scaled.steps.firstOrNull()?.timerSeconds ?: 0,
+                    )
+                    sessionStore.save(cookingSession)
+                    screen = AppScreen.Cooking(cookingSession)
                 }
                 is AppScreen.Cooking -> CookingScreen(
-                    recipe = destination.recipe,
-                    onBack = { screen = AppScreen.Overview(destination.recipe) },
+                    session = destination.session,
+                    sessionStore = sessionStore,
+                    onBack = { screen = AppScreen.Home },
                     onFinish = { screen = AppScreen.Home },
                 )
             }
         }
     }
-    BackHandler(enabled = launchComplete && onboardingComplete && screen !is AppScreen.Home) {
+    BackHandler(enabled = launchComplete && onboardingComplete && screen is AppScreen.Overview) {
         screen = when (val current = screen) {
-            is AppScreen.Cooking -> AppScreen.Overview(current.recipe)
+            is AppScreen.Cooking -> AppScreen.Home
             is AppScreen.Overview -> AppScreen.Home
             AppScreen.Home -> AppScreen.Home
         }

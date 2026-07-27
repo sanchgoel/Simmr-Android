@@ -8,6 +8,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.simmr.core.data.RecipeRepository
 import com.example.simmr.core.data.SettingsStore
+import com.example.simmr.core.data.CookingSessionStore
+import com.example.simmr.core.model.CookingSession
+import com.example.simmr.core.model.CookingSessionStatus
 import com.example.simmr.core.model.Recipe
 import com.example.simmr.core.model.RecipeOptimization
 import kotlinx.coroutines.launch
@@ -18,13 +21,20 @@ internal data class HomeUiState(
     val isGenerating: Boolean = false,
     val hasApiKey: Boolean = false,
     val error: String? = null,
+    val sessions: List<CookingSession> = emptyList(),
+    val sessionsLoaded: Boolean = false,
 ) {
     val canGenerate: Boolean get() = input.isNotBlank() && !isGenerating
+    val resumableSession: CookingSession?
+        get() = sessions.firstOrNull {
+            it.status == CookingSessionStatus.ACTIVE || it.status == CookingSessionStatus.PAUSED
+        }
 }
 
 internal class HomeViewModel(
     private val repository: RecipeRepository,
     private val settings: SettingsStore,
+    private val sessionStore: CookingSessionStore,
 ) : ViewModel() {
     var state by mutableStateOf(HomeUiState(hasApiKey = settings.hasApiKey()))
         private set
@@ -38,6 +48,22 @@ internal class HomeViewModel(
         )
     }
     fun refreshApiKey() { state = state.copy(hasApiKey = settings.hasApiKey()) }
+    fun refreshSessions() {
+        state = state.copy(sessions = sessionStore.all().take(10), sessionsLoaded = true)
+    }
+    fun saveGeneratedRecipe(recipe: Recipe): CookingSession {
+        val session = CookingSession(recipe = recipe)
+        sessionStore.save(session)
+        refreshSessions()
+        return session
+    }
+    fun deleteSession(session: CookingSession) {
+        sessionStore.delete(session.id)
+        refreshSessions()
+    }
+    fun resetInput() {
+        state = state.copy(input = "", optimizations = emptySet(), error = null)
+    }
     fun generate(onRecipe: (Recipe) -> Unit) {
         if (!state.canGenerate) return
         state = state.copy(isGenerating = true, error = null)
@@ -53,9 +79,11 @@ internal class HomeViewModel(
 internal class HomeViewModelFactory(
     private val repository: RecipeRepository,
     private val settings: SettingsStore,
+    private val sessionStore: CookingSessionStore,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
-    override fun <T : ViewModel> create(modelClass: Class<T>): T = HomeViewModel(repository, settings) as T
+    override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        HomeViewModel(repository, settings, sessionStore) as T
 }
 
 internal object HomeCopy {
