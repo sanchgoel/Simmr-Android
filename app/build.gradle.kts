@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.simmr"
+    namespace = "com.inspiredevstudio.simmr"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.simmr"
+        applicationId = "com.inspiredevstudio.simmr"
         minSdk = 24
         targetSdk = 36
         versionCode = 1

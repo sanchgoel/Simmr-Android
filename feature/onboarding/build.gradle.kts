@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.simmr.feature.onboarding"
+    namespace = "com.inspiredevstudio.simmr.feature.onboarding"
     compileSdk {
         version = release(37)
     }

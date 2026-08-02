@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.simmr.feature.designsystem"
+    namespace = "com.inspiredevstudio.simmr.feature.designsystem"
     compileSdk {
         version = release(37)
     }

@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.simmr.core.data"
+    namespace = "com.inspiredevstudio.simmr.core.data"
     compileSdk { version = release(37) }
     defaultConfig { minSdk = 24 }
     compileOptions {

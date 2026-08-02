@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.simmr.feature.recipe"
+    namespace = "com.inspiredevstudio.simmr.feature.recipe"
     compileSdk { version = release(37) }
     defaultConfig { minSdk = 24 }
     compileOptions {

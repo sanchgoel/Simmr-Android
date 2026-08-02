@@ -1,0 +1,16 @@
+{
+  "redirect_uris": [
+    "http://localhost:16148/oauth/callback"
+  ],
+  "token_endpoint_auth_method": "none",
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "client_name": "MCP CLI Proxy",
+  "client_id": "swiggy-mcp",
+  "client_id_issued_at": 1785558921
+}
