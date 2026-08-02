@@ -114,12 +114,15 @@ fun HomeRoute(
         key = "simmr-home-${repository?.javaClass?.name ?: "default"}",
         factory = factory,
     )
+    val currentUser by authenticationManager.currentUser.collectAsState()
     var showSettings by remember { mutableStateOf(false) }
     var showNewRecipeSheet by remember { mutableStateOf(false) }
     var importSource by remember { mutableStateOf<RecipeImportSource?>(null) }
     var entryMode by remember { mutableStateOf<NewRecipeMode?>(null) }
 
-    LaunchedEffect(Unit) { viewModel.refreshSessions() }
+    // Interactive sign-in restores Firestore before publishing currentUser.
+    // Reload Home on that transition so restored sessions appear immediately.
+    LaunchedEffect(currentUser?.uid) { viewModel.refreshSessions() }
 
     if (entryMode == null) {
         HomeDashboard(

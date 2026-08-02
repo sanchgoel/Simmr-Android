@@ -106,6 +106,21 @@ class OnboardingViewModelTest {
         assertEquals(listOf("one"), store.profile?.answers?.get("single")?.selectedOptionIds)
     }
 
+    @Test
+    fun skippingQuestionsCompletesProfileAndLeavesUnansweredQuestionsAbsent() {
+        val store = FakeStore()
+        val viewModel = viewModel(store)
+        val firstQuestion = viewModel.visibleQuestions.first()
+
+        viewModel.beginQuestions()
+        viewModel.toggle(firstQuestion.allOptions.first().id, firstQuestion)
+        viewModel.skipRemainingQuestions()
+
+        assertTrue(store.profile?.isComplete == true)
+        assertEquals(setOf(firstQuestion.id), store.profile?.answers?.keys)
+        assertTrue(store.profile?.completedAt != null)
+    }
+
     private fun viewModel(store: FakeStore = FakeStore()) =
         OnboardingViewModel(OnboardingQuestions.all, store, isEditing = false)
 
