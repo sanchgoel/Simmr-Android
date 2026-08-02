@@ -2,8 +2,6 @@
 
 package com.inspiredevstudio.simmr.feature.home
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ArrowBackIosNew
 import androidx.compose.material.icons.rounded.Bookmark
@@ -62,15 +59,12 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.inspiredevstudio.simmr.core.data.OpenAIRecipeRepository
+import com.inspiredevstudio.simmr.core.data.BackendRecipeRepository
 import com.inspiredevstudio.simmr.core.data.RecipeRepository
-import com.inspiredevstudio.simmr.core.data.RecipePrompt
-import com.inspiredevstudio.simmr.core.data.SettingsStore
 import com.inspiredevstudio.simmr.core.data.CookingSessionStore
 import com.inspiredevstudio.simmr.core.data.FirebaseAuthenticationManager
 import com.inspiredevstudio.simmr.core.designsystem.components.SimmrPrimaryButton
@@ -96,30 +90,33 @@ fun HomeRoute(
     onOpenSession: (CookingSession) -> Unit,
     authenticationManager: FirebaseAuthenticationManager = FirebaseAuthenticationManager.instance,
     webClientId: String = "",
+    backendApiKey: String = "",
     repository: RecipeRepository? = null,
     sessionStore: CookingSessionStore? = null,
 ) {
     val context = LocalContext.current
-    val settings = remember(context) { SettingsStore(context) }
     val resolvedSessionStore = remember(context, sessionStore) {
         sessionStore ?: CookingSessionStore(context)
     }
-    val resolvedRepository = remember(context, repository) {
-        repository ?: OpenAIRecipeRepository(context)
+    val resolvedRepository = remember(context, repository, backendApiKey) {
+        repository ?: BackendRecipeRepository(context, backendApiKey)
     }
     val factory = remember(resolvedRepository, resolvedSessionStore) {
-        HomeViewModelFactory(resolvedRepository, settings, resolvedSessionStore)
+        HomeViewModelFactory(resolvedRepository, resolvedSessionStore)
     }
     val viewModel: HomeViewModel = viewModel(
         key = "simmr-home-${repository?.javaClass?.name ?: "default"}",
         factory = factory,
     )
+    val currentUser by authenticationManager.currentUser.collectAsState()
     var showSettings by remember { mutableStateOf(false) }
     var showNewRecipeSheet by remember { mutableStateOf(false) }
     var importSource by remember { mutableStateOf<RecipeImportSource?>(null) }
     var entryMode by remember { mutableStateOf<NewRecipeMode?>(null) }
 
-    LaunchedEffect(Unit) { viewModel.refreshSessions() }
+    // Firebase restoration finishes before a newly authenticated user is
+    // published, so this reload makes restored sessions visible immediately.
+    LaunchedEffect(currentUser?.uid) { viewModel.refreshSessions() }
 
     if (entryMode == null) {
         HomeDashboard(
@@ -193,14 +190,9 @@ fun HomeRoute(
     }
     if (showSettings) {
         SettingsSheet(
-            settings = settings,
             authenticationManager = authenticationManager,
             webClientId = webClientId,
-            onApiKeyChanged = viewModel::refreshApiKey,
-            onDismiss = {
-                showSettings = false
-                viewModel.refreshApiKey()
-            },
+            onDismiss = { showSettings = false },
         )
     }
     importSource?.let { source ->
@@ -287,18 +279,6 @@ private fun NewRecipeScreen(
                         }
                     }
                 }
-                if (!state.hasApiKey) {
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(SimmrRadius.Md)).background(SimmrColors.Tint)
-                            .clickable(role = Role.Button, onClick = onSettings).padding(SimmrSpacing.Sm),
-                        horizontalArrangement = Arrangement.spacedBy(SimmrSpacing.Xs),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Rounded.Key, null, tint = SimmrColors.TextDark)
-                        Text("Add your OpenAI API key to generate recipes", Modifier.weight(1f), style = SimmrTextStyles.Footnote)
-                        Text("›", style = SimmrTextStyles.Title3)
-                    }
-                }
                 state.error?.let { Text(it, style = SimmrTextStyles.Footnote, color = SimmrColors.Coral) }
             }
             SimmrStickyFooter {
@@ -382,8 +362,15 @@ private fun HomeDashboard(
             }
         }
         if (state.sessions.isNotEmpty()) {
-            SimmrStickyFooter {
-                SimmrPrimaryButton(onClick = onNewRecipe) {
+            SimmrStickyFooter(showDivider = false) {
+                SimmrPrimaryButton(
+                    onClick = onNewRecipe,
+                    modifier = Modifier
+                        .widthIn(max = 320.dp)
+                        .align(Alignment.Center),
+                    shape = RoundedCornerShape(SimmrRadius.Pill),
+                    shadowElevation = 6.dp,
+                ) {
                     Icon(Icons.Rounded.AddCircle, null)
                     Spacer(Modifier.size(SimmrSpacing.Xs))
                     Text("New Recipe", style = SimmrTextStyles.Headline)
@@ -565,7 +552,6 @@ internal fun SimmrTextArea(
     placeholder: String,
     modifier: Modifier = Modifier,
     height: Int = 260,
-    password: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     BasicTextField(
@@ -577,24 +563,17 @@ internal fun SimmrTextArea(
             .padding(SimmrSpacing.Md),
         textStyle = SimmrTextStyles.Body.copy(color = SimmrColors.TextDark),
         cursorBrush = SolidColor(SimmrColors.Coral),
-        visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         decorationBox = { inner -> Box { if (value.isEmpty()) Text(placeholder, style = SimmrTextStyles.Body, color = SimmrColors.TextMuted); inner() } },
     )
 }
 
 @Composable
 private fun SettingsSheet(
-    settings: SettingsStore,
     authenticationManager: FirebaseAuthenticationManager,
     webClientId: String,
-    onApiKeyChanged: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    var apiKey by remember { mutableStateOf(settings.apiKey().orEmpty()) }
-    var isSaved by remember { mutableStateOf(settings.hasApiKey()) }
-    var prompt by remember { mutableStateOf(settings.promptOverride() ?: RecipePrompt.DEFAULT) }
-    var promptSaved by remember { mutableStateOf(false) }
     var editProfile by remember { mutableStateOf(false) }
     var showLogin by remember { mutableStateOf(false) }
     var accountError by remember { mutableStateOf<String?>(null) }
@@ -646,46 +625,8 @@ private fun SettingsSheet(
                 Text(it, style = SimmrTextStyles.Footnote, color = SimmrColors.Coral)
             }
             HorizontalDivider(color = SimmrColors.Border)
-            SettingsHeader("OpenAI API Key", "Simmr uses your own OpenAI key to parse recipes. It's encrypted and stored only on this device.")
-            SimmrTextArea(
-                apiKey,
-                { apiKey = it },
-                "sk-...",
-                modifier = Modifier.testTag("api_key_input"),
-                height = 56,
-                password = true,
-            )
-            if (isSaved) Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.CheckCircle, null, tint = SimmrColors.Amber); Text(" Key saved", style = SimmrTextStyles.Footnote) }
-            SimmrPrimaryButton(
-                onClick = {
-                    settings.saveApiKey(apiKey)
-                    isSaved = settings.hasApiKey()
-                    onApiKeyChanged()
-                },
-                enabled = apiKey.isNotBlank(),
-                modifier = Modifier.testTag("save_api_key"),
-            ) { Text("Save") }
-            if (isSaved) SimmrSecondaryButton(onClick = {
-                settings.clearApiKey()
-                apiKey = ""
-                isSaved = false
-                onApiKeyChanged()
-            }) { Text("Remove Key", color = SimmrColors.Coral) }
-            Text(
-                "Get an API key from platform.openai.com",
-                Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://platform.openai.com/api-keys"))) },
-                style = SimmrTextStyles.Footnote,
-                color = SimmrColors.Coral,
-            )
-            HorizontalDivider(color = SimmrColors.Border)
             SettingsHeader("Kitchen Profile", "Update your cooking habits, dietary needs, and taste preferences.")
             SimmrSecondaryButton(onClick = { editProfile = true }) { Text("Edit Kitchen Profile") }
-            HorizontalDivider(color = SimmrColors.Border)
-            SettingsHeader("Recipe Prompt", "For testing only — edit the system prompt sent to OpenAI.")
-            SimmrTextArea(prompt, { prompt = it; promptSaved = false }, "System prompt", height = 260)
-            if (promptSaved) Text("Prompt saved", style = SimmrTextStyles.Footnote, color = SimmrColors.Amber)
-            SimmrPrimaryButton(onClick = { settings.savePromptOverride(prompt); promptSaved = true }) { Text("Save Prompt") }
-            SimmrSecondaryButton(onClick = { settings.savePromptOverride(null); prompt = RecipePrompt.DEFAULT; promptSaved = true }) { Text("Reset to Default") }
             Spacer(Modifier.height(SimmrSpacing.Xl))
         }
     }

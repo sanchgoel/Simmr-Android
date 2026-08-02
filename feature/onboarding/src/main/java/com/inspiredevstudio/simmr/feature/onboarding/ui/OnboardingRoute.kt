@@ -127,6 +127,10 @@ private fun OnboardingContent(
                     }
                 },
                 onClose = onComplete,
+                onSkip = {
+                    viewModel.skipRemainingQuestions()
+                    onComplete()
+                },
             )
 
             AnimatedContent(
@@ -164,6 +168,7 @@ private fun OnboardingHeader(
     isEditing: Boolean,
     onBack: () -> Unit,
     onClose: () -> Unit,
+    onSkip: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -193,6 +198,20 @@ private fun OnboardingHeader(
                     modifier = Modifier.align(Alignment.CenterEnd),
                 ) {
                     Icon(Icons.Rounded.Close, contentDescription = "Close", modifier = Modifier.size(18.dp))
+                }
+            } else if (showsProgress) {
+                Surface(
+                    onClick = onSkip,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    shape = RoundedCornerShape(SimmrRadius.Sm),
+                    color = androidx.compose.ui.graphics.Color.Transparent,
+                    contentColor = SimmrColors.TextMuted,
+                ) {
+                    Text(
+                        "Skip",
+                        modifier = Modifier.padding(horizontal = SimmrSpacing.Xs, vertical = SimmrSpacing.Xxs),
+                        style = SimmrTextStyles.Footnote.copy(fontWeight = FontWeight.SemiBold),
+                    )
                 }
             }
         }

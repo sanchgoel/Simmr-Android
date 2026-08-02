@@ -15,7 +15,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.inspiredevstudio.simmr.core.designsystem.theme.SimmrColors
 import com.inspiredevstudio.simmr.core.designsystem.theme.SimmrTextStyles
@@ -41,6 +51,7 @@ import com.inspiredevstudio.simmr.core.data.FirebaseAuthenticationManager
 import com.inspiredevstudio.simmr.core.data.FirestoreSyncManager
 import com.inspiredevstudio.simmr.feature.cooking.CookingScreen
 import com.inspiredevstudio.simmr.feature.auth.GoogleLoginRoute
+import com.inspiredevstudio.simmr.feature.explore.ExploreRoute
 import com.inspiredevstudio.simmr.feature.home.HomeRoute
 import com.inspiredevstudio.simmr.feature.onboarding.data.OnboardingStatus
 import com.inspiredevstudio.simmr.feature.onboarding.ui.OnboardingRoute
@@ -62,6 +73,7 @@ class MainActivity : ComponentActivity() {
                     context = applicationContext,
                     sessionStore = sessionStore,
                     webClientId = getString(R.string.default_web_client_id),
+                    backendApiKey = BuildConfig.SIMMR_BACKEND_API_KEY,
                 )
             }
         }
@@ -69,9 +81,14 @@ class MainActivity : ComponentActivity() {
 }
 
 private sealed interface AppScreen {
-    data object Home : AppScreen
+    data object Main : AppScreen
     data class Overview(val session: CookingSession) : AppScreen
     data class Cooking(val session: CookingSession) : AppScreen
+}
+
+private enum class MainTab(val label: String) {
+    HOME("Home"),
+    EXPLORE("Explore"),
 }
 
 @Composable
@@ -79,6 +96,7 @@ private fun SimmrApp(
     context: Context,
     sessionStore: CookingSessionStore,
     webClientId: String,
+    backendApiKey: String,
 ) {
     val authenticationManager = remember { FirebaseAuthenticationManager.instance }
     val currentUser by authenticationManager.currentUser.collectAsState()
@@ -92,7 +110,8 @@ private fun SimmrApp(
     var hasSeenLoginPrompt by remember {
         mutableStateOf(appState.getBoolean("has_seen_login_prompt", false))
     }
-    var screen by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
+    var screen by remember { mutableStateOf<AppScreen>(AppScreen.Main) }
+    var selectedTab by remember { mutableStateOf(MainTab.HOME) }
 
     LaunchedEffect(Unit) {
         if (authenticationManager.hasRestoredUser()) {
@@ -126,20 +145,35 @@ private fun SimmrApp(
             label = "navigation",
         ) { destination ->
             when (destination) {
-                AppScreen.Home -> HomeRoute(
-                    sessionStore = sessionStore,
-                    authenticationManager = authenticationManager,
-                    webClientId = webClientId,
-                    onOpenSession = { session ->
-                        screen = when (session.status) {
-                            CookingSessionStatus.ACTIVE, CookingSessionStatus.PAUSED ->
-                                AppScreen.Cooking(session)
-                            CookingSessionStatus.NOT_STARTED, CookingSessionStatus.COMPLETED ->
-                                AppScreen.Overview(session)
-                        }
+                AppScreen.Main -> MainTabs(
+                    selectedTab = selectedTab,
+                    onSelectTab = { selectedTab = it },
+                    home = {
+                        HomeRoute(
+                            sessionStore = sessionStore,
+                            authenticationManager = authenticationManager,
+                            webClientId = webClientId,
+                            backendApiKey = backendApiKey,
+                            onOpenSession = { session ->
+                                screen = when (session.status) {
+                                    CookingSessionStatus.ACTIVE, CookingSessionStatus.PAUSED ->
+                                        AppScreen.Cooking(session)
+                                    CookingSessionStatus.NOT_STARTED, CookingSessionStatus.COMPLETED ->
+                                        AppScreen.Overview(session)
+                                }
+                            },
+                        )
+                    },
+                    explore = {
+                        ExploreRoute(
+                            backendApiKey = backendApiKey,
+                            onOpenRecipe = { recipe ->
+                                screen = AppScreen.Overview(CookingSession(recipe = recipe))
+                            },
+                        )
                     },
                 )
-                is AppScreen.Overview -> RecipeOverviewScreen(destination.session.recipe, { screen = AppScreen.Home }) { scaled ->
+                is AppScreen.Overview -> RecipeOverviewScreen(destination.session.recipe, { screen = AppScreen.Main }) { scaled ->
                     val cookingSession = destination.session.restarted().copy(
                         recipe = scaled,
                         servings = scaled.servings,
@@ -151,8 +185,8 @@ private fun SimmrApp(
                 is AppScreen.Cooking -> CookingScreen(
                     session = destination.session,
                     sessionStore = sessionStore,
-                    onBack = { screen = AppScreen.Home },
-                    onFinish = { screen = AppScreen.Home },
+                    onBack = { screen = AppScreen.Main },
+                    onFinish = { screen = AppScreen.Main },
                 )
             }
         }
@@ -161,9 +195,52 @@ private fun SimmrApp(
         enabled = launchAnimationComplete && bootstrapComplete && onboardingComplete && screen is AppScreen.Overview,
     ) {
         screen = when (val current = screen) {
-            is AppScreen.Cooking -> AppScreen.Home
-            is AppScreen.Overview -> AppScreen.Home
-            AppScreen.Home -> AppScreen.Home
+            is AppScreen.Cooking -> AppScreen.Main
+            is AppScreen.Overview -> AppScreen.Main
+            AppScreen.Main -> AppScreen.Main
+        }
+    }
+}
+
+@Composable
+private fun MainTabs(
+    selectedTab: MainTab,
+    onSelectTab: (MainTab) -> Unit,
+    home: @Composable () -> Unit,
+    explore: @Composable () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxSize()) {
+            when (selectedTab) {
+                MainTab.HOME -> home()
+                MainTab.EXPLORE -> explore()
+            }
+        }
+        HorizontalDivider(color = SimmrColors.Border)
+        NavigationBar(
+            containerColor = SimmrColors.CreamCard,
+            tonalElevation = 0.dp,
+        ) {
+            MainTab.entries.forEach { tab ->
+                NavigationBarItem(
+                    selected = selectedTab == tab,
+                    onClick = { onSelectTab(tab) },
+                    icon = {
+                        Icon(
+                            imageVector = if (tab == MainTab.HOME) Icons.Rounded.Home else Icons.Rounded.Explore,
+                            contentDescription = tab.label,
+                        )
+                    },
+                    label = { Text(tab.label) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = SimmrColors.TextDark,
+                        selectedTextColor = SimmrColors.Coral,
+                        indicatorColor = SimmrColors.Tint,
+                        unselectedIconColor = SimmrColors.TextMuted,
+                        unselectedTextColor = SimmrColors.TextMuted,
+                    ),
+                )
+            }
         }
     }
 }

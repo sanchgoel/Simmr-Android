@@ -4,10 +4,7 @@ object AppConstants {
     const val APP_NAME = "Simmr"
 
     object Network {
-        const val OPENAI_ENDPOINT = "https://api.openai.com/v1/chat/completions"
-        const val OPENAI_MODEL = "gpt-4.1-mini"
-        const val RECIPE_SCHEMA_NAME = "recipe"
-        const val TEMPERATURE = 0.2
+        const val BACKEND_BASE_URL = "https://webapi-bgelt7ybza-uc.a.run.app"
         const val CONNECT_TIMEOUT_MS = 30_000
         const val READ_TIMEOUT_MS = 90_000
     }

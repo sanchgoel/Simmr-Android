@@ -31,6 +31,7 @@ include(":feature:designsystem")
 include(":feature:onboarding")
 include(":feature:auth")
 include(":feature:home")
+include(":feature:explore")
 include(":feature:recipe")
 include(":feature:cooking")
  

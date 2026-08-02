@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.inspiredevstudio.simmr.core.designsystem.theme.SimmrColors
@@ -40,6 +41,8 @@ fun SimmrPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    shape: Shape = RoundedCornerShape(SimmrRadius.Md),
+    shadowElevation: Dp = 0.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     SimmrButtonSurface(
@@ -49,6 +52,8 @@ fun SimmrPrimaryButton(
         containerColor = SimmrColors.Coral,
         contentColor = Color.White,
         pressedAlpha = 0.85f,
+        shape = shape,
+        shadowElevation = shadowElevation,
         content = content,
     )
 }
@@ -106,6 +111,8 @@ private fun SimmrButtonSurface(
     contentColor: Color,
     pressedAlpha: Float,
     border: BorderStroke? = null,
+    shape: Shape = RoundedCornerShape(SimmrRadius.Md),
+    shadowElevation: Dp = 0.dp,
     content: @Composable RowScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -120,10 +127,11 @@ private fun SimmrButtonSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
-        shape = RoundedCornerShape(SimmrRadius.Md),
+        shape = shape,
         color = containerColor.copy(alpha = alpha),
         contentColor = contentColor,
         border = border,
+        shadowElevation = shadowElevation,
         interactionSource = interactionSource,
     ) {
         Row(

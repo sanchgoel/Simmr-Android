@@ -15,7 +15,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.inspiredevstudio.simmr.core.data.RecipeRepository
-import com.inspiredevstudio.simmr.core.data.SettingsStore
 import com.inspiredevstudio.simmr.core.data.CookingSessionStore
 import com.inspiredevstudio.simmr.core.designsystem.theme.SimmrTheme
 import com.inspiredevstudio.simmr.core.model.Ingredient
@@ -77,29 +76,6 @@ class JourneyE2ETest {
         compose.onNodeWithText("Start Timer").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Finish").performClick()
         compose.runOnIdle { assertEquals("finished", stage) }
-    }
-
-    @Test fun savedApiKeyPromptDisappearsImmediately() {
-        val settings = SettingsStore(compose.activity)
-        val sessionStore = CookingSessionStore(compose.activity).also { it.clear() }
-        settings.clearApiKey()
-        compose.setContent {
-            SimmrTheme {
-                HomeRoute(
-                    onOpenSession = {},
-                    repository = FakeRepository(sample),
-                    sessionStore = sessionStore,
-                )
-            }
-        }
-        compose.onNodeWithText("Paste Recipe").performClick()
-        compose.onNodeWithText("Add your OpenAI API key to generate recipes").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithContentDescription("Settings").performScrollTo().performClick()
-        compose.onNodeWithTag("api_key_input").performTextInput("sk-test-key")
-        compose.onNodeWithTag("save_api_key").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Done").performClick()
-        compose.onNodeWithText("Add your OpenAI API key to generate recipes").assertDoesNotExist()
-        settings.clearApiKey()
     }
 
     private val sample = Recipe(

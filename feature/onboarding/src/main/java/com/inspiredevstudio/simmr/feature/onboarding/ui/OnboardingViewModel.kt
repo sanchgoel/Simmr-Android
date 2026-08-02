@@ -76,6 +76,11 @@ internal class OnboardingViewModel(
         }
     }
 
+    /** Completes onboarding while leaving every unanswered question absent. */
+    fun skipRemainingQuestions() {
+        persist(isComplete = true)
+    }
+
     fun toggle(optionId: String, question: OnboardingQuestion) {
         val current = answers[question.id] ?: OnboardingAnswer()
         val selected = current.selectedOptionIds.toMutableList()
