@@ -5,6 +5,7 @@ package com.example.simmr.feature.cooking
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,6 +73,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.simmr.core.designsystem.components.SimmrPrimaryButton
 import com.example.simmr.core.designsystem.components.SimmrSecondaryButton
@@ -132,6 +134,7 @@ fun CookingScreen(
     var converterOptions by remember { mutableStateOf<List<ConvertibleIngredient>?>(null) }
     val used = remember(step, recipe) { resolveIngredients(step.ingredientsUsed, recipe.ingredients) }
     val convertible = remember(used) { used.mapNotNull(::convertibleIngredient) }
+    val stepScrollState = remember(session.id, stepIndex) { ScrollState(0) }
 
     fun persist(status: CookingSessionStatus = CookingSessionStatus.ACTIVE) {
         val now = System.currentTimeMillis()
@@ -206,7 +209,7 @@ fun CookingScreen(
         }
         Column(
             Modifier.weight(1f).fillMaxWidth().widthIn(max = 720.dp).align(Alignment.CenterHorizontally)
-                .verticalScroll(rememberScrollState()).padding(SimmrSpacing.Lg),
+                .verticalScroll(stepScrollState).padding(SimmrSpacing.Lg),
             verticalArrangement = Arrangement.spacedBy(SimmrSpacing.Lg),
         ) {
             Text(step.title, style = SimmrTextStyles.CookingStepTitle, color = SimmrColors.TextDark)
@@ -225,8 +228,22 @@ fun CookingScreen(
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(ingredient.name, style = SimmrTextStyles.Footnote)
-                            ingredient.quantityLabel?.let { Text(it, style = SimmrTextStyles.Headline, color = SimmrColors.Coral) }
+                            Text(
+                                ingredient.name,
+                                modifier = Modifier.weight(1f, fill = false),
+                                style = SimmrTextStyles.Footnote,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            ingredient.quantityLabel?.let {
+                                Text(
+                                    it,
+                                    style = SimmrTextStyles.Headline,
+                                    color = SimmrColors.Coral,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                             if (option != null) Icon(Icons.Rounded.SwapCalls, null, Modifier.size(10.dp), tint = SimmrColors.Coral.copy(alpha = .7f))
                         }
                     }

@@ -1,0 +1,12 @@
+{
+  "name": "simmr-instamart-local-bridge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.30.0",
+    "mcp-remote": "0.1.38"
+  }
+}
