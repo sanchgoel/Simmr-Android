@@ -7,7 +7,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class CookingSessionStore(context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences(
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences(
         "simmr_cooking_sessions",
         Context.MODE_PRIVATE,
     )
@@ -19,6 +20,15 @@ class CookingSessionStore(context: Context) {
 
     @Synchronized
     fun save(session: CookingSession) {
+        save(session, shouldSync = true)
+    }
+
+    @Synchronized
+    internal fun saveFromSync(session: CookingSession) {
+        save(session, shouldSync = false)
+    }
+
+    private fun save(session: CookingSession, shouldSync: Boolean) {
         val sessions = load().toMutableList()
         val index = sessions.indexOfFirst { it.id == session.id }
         if (index >= 0) sessions[index] = session else sessions += session
@@ -30,13 +40,15 @@ class CookingSessionStore(context: Context) {
                 sessions.filter { it.status == status }
                     .sortedByDescending { it.updatedAtMillis }
                     .take(MAX_INACTIVE_PER_STATUS)
-            }
+        }
         write(live + inactive)
+        if (shouldSync) FirestoreSyncManager.getInstance(appContext).syncCookingSession(session)
     }
 
     @Synchronized
     fun delete(id: String) {
         write(load().filterNot { it.id == id })
+        FirestoreSyncManager.getInstance(appContext).deleteCookingSession(id)
     }
 
     @Synchronized

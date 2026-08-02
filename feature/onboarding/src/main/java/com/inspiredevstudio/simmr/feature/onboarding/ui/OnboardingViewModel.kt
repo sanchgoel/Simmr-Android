@@ -76,6 +76,15 @@ internal class OnboardingViewModel(
         }
     }
 
+    /**
+     * Completes first-time onboarding with the answers collected so far.
+     * Questions the user did not reach remain absent from [answers], allowing
+     * recipe personalization to fall back naturally for those fields.
+     */
+    fun skipRemainingQuestions() {
+        persist(isComplete = true)
+    }
+
     fun toggle(optionId: String, question: OnboardingQuestion) {
         val current = answers[question.id] ?: OnboardingAnswer()
         val selected = current.selectedOptionIds.toMutableList()

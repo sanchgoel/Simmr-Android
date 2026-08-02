@@ -1,6 +1,7 @@
 package com.inspiredevstudio.simmr.feature.onboarding.data
 
 import android.content.Context
+import com.inspiredevstudio.simmr.core.data.FirestoreSyncManager
 import com.inspiredevstudio.simmr.core.model.AppConstants
 import com.inspiredevstudio.simmr.feature.onboarding.model.OnboardingAnswer
 import com.inspiredevstudio.simmr.feature.onboarding.model.OnboardingAnswers
@@ -19,7 +20,8 @@ internal interface KitchenProfileStore {
 }
 
 internal class SharedPreferencesKitchenProfileStore(context: Context) : KitchenProfileStore {
-    private val preferences = context.applicationContext.getSharedPreferences(
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences(
         AppConstants.Storage.KITCHEN_PROFILE_FILE,
         Context.MODE_PRIVATE,
     )
@@ -67,6 +69,7 @@ internal class SharedPreferencesKitchenProfileStore(context: Context) : KitchenP
             .put("isComplete", profile.isComplete)
         profile.completedAt?.let { root.put("completedAt", it) }
         preferences.edit().putString(AppConstants.Storage.KITCHEN_PROFILE_KEY, root.toString()).apply()
+        FirestoreSyncManager.getInstance(appContext).syncKitchenProfile(root.toString())
     }
 }
 

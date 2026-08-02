@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "116863065588",
+    "project_id": "simmr-d0a9c",
+    "storage_bucket": "simmr-d0a9c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:116863065588:android:0daebccf750b33fb50eda1",
+        "android_client_info": {
+          "package_name": "com.inspiredevstudio.simmr"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "116863065588-108eci179ni301h3bt8v8lnfondgo2sm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.inspiredevstudio.simmr",
+            "certificate_hash": "6e4c4f753a45c11fd147c582a308a78ec6091597"
+          }
+        },
+        {
+          "client_id": "116863065588-4c12np41lg8gv6mteipgocpcos0m1qcb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB41mzHOYP-oKmkzbn_PNejj6YFTk5o4UQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "116863065588-4c12np41lg8gv6mteipgocpcos0m1qcb.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "116863065588-1da2gcbt0vin0rc2104lk8nml4l6lvlm.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.inspiredevstudio.simmr"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
