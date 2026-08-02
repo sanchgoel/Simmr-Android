@@ -14,3 +14,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+tools/instamart-bridge/node_modules/
+tools/instamart-bridge/.env
+tools/instamart-bridge/.mcp-auth/

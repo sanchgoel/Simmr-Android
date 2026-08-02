@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Debug builds may be inspected with Charles or another local HTTPS proxy. -->
+    <!-- Local development bridge; release builds do not package this file. -->
+    <base-config cleartextTrafficPermitted="true" />
     <debug-overrides>
         <trust-anchors>
             <certificates src="user" />
