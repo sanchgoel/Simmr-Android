@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "116863065588-108eci179ni301h3bt8v8lnfondgo2sm.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.inspiredevstudio.simmr",
+            "certificate_hash": "6e4c4f753a45c11fd147c582a308a78ec6091597"
+          }
+        },
+        {
           "client_id": "116863065588-4c12np41lg8gv6mteipgocpcos0m1qcb.apps.googleusercontent.com",
           "client_type": 3
         }

@@ -1,5 +1,6 @@
 package com.inspiredevstudio.simmr
 
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,12 +37,16 @@ import com.inspiredevstudio.simmr.core.model.AppConstants
 import com.inspiredevstudio.simmr.core.model.CookingSession
 import com.inspiredevstudio.simmr.core.model.CookingSessionStatus
 import com.inspiredevstudio.simmr.core.data.CookingSessionStore
+import com.inspiredevstudio.simmr.core.data.FirebaseAuthenticationManager
+import com.inspiredevstudio.simmr.core.data.FirestoreSyncManager
 import com.inspiredevstudio.simmr.feature.cooking.CookingScreen
+import com.inspiredevstudio.simmr.feature.auth.GoogleLoginRoute
 import com.inspiredevstudio.simmr.feature.home.HomeRoute
 import com.inspiredevstudio.simmr.feature.onboarding.data.OnboardingStatus
 import com.inspiredevstudio.simmr.feature.onboarding.ui.OnboardingRoute
 import com.inspiredevstudio.simmr.feature.recipe.RecipeOverviewScreen
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,9 +59,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             SimmrTheme {
                 SimmrApp(
-                    initiallyOnboarded = OnboardingStatus.isComplete(this),
+                    context = applicationContext,
                     sessionStore = sessionStore,
-                    restoredSession = sessionStore.active(),
+                    webClientId = getString(R.string.default_web_client_id),
                 )
             }
         }
@@ -70,25 +76,49 @@ private sealed interface AppScreen {
 
 @Composable
 private fun SimmrApp(
-    initiallyOnboarded: Boolean,
+    context: Context,
     sessionStore: CookingSessionStore,
-    restoredSession: CookingSession?,
+    webClientId: String,
 ) {
-    var launchComplete by remember { mutableStateOf(false) }
-    var onboardingComplete by remember { mutableStateOf(initiallyOnboarded) }
-    var screen by remember {
-        mutableStateOf<AppScreen>(
-            restoredSession?.let { AppScreen.Cooking(it) } ?: AppScreen.Home,
-        )
+    val authenticationManager = remember { FirebaseAuthenticationManager.instance }
+    val currentUser by authenticationManager.currentUser.collectAsState()
+    val syncManager = remember(context) { FirestoreSyncManager.getInstance(context) }
+    val appState = remember(context) {
+        context.getSharedPreferences("simmr_app_state", Context.MODE_PRIVATE)
     }
+    var launchAnimationComplete by remember { mutableStateOf(false) }
+    var bootstrapComplete by remember { mutableStateOf(false) }
+    var onboardingComplete by remember { mutableStateOf(OnboardingStatus.isComplete(context)) }
+    var hasSeenLoginPrompt by remember {
+        mutableStateOf(appState.getBoolean("has_seen_login_prompt", false))
+    }
+    var screen by remember { mutableStateOf<AppScreen>(AppScreen.Home) }
+
+    LaunchedEffect(Unit) {
+        if (authenticationManager.hasRestoredUser()) {
+            withTimeoutOrNull(10_000) { syncManager.restoreThenSyncCurrentUser() }
+            onboardingComplete = OnboardingStatus.isComplete(context)
+        }
+        sessionStore.active()?.let { screen = AppScreen.Cooking(it) }
+        bootstrapComplete = true
+    }
+
     AnimatedContent(
-        targetState = launchComplete,
+        targetState = launchAnimationComplete && bootstrapComplete,
         modifier = Modifier.fillMaxSize(),
         transitionSpec = { fadeIn(tween(AppUiConstants.ROOT_FADE_MS)) togetherWith fadeOut(tween(AppUiConstants.ROOT_FADE_MS)) },
         label = "root",
     ) { launched ->
-        if (!launched) LaunchScreen { launchComplete = true }
+        if (!launched) LaunchScreen { launchAnimationComplete = true }
         else if (!onboardingComplete) OnboardingRoute(onComplete = { onboardingComplete = true })
+        else if (currentUser == null && !hasSeenLoginPrompt) GoogleLoginRoute(
+            webClientId = webClientId,
+            authenticationManager = authenticationManager,
+            onComplete = {
+                hasSeenLoginPrompt = true
+                appState.edit().putBoolean("has_seen_login_prompt", true).apply()
+            },
+        )
         else AnimatedContent(
             targetState = screen,
             modifier = Modifier.fillMaxSize(),
@@ -98,6 +128,8 @@ private fun SimmrApp(
             when (destination) {
                 AppScreen.Home -> HomeRoute(
                     sessionStore = sessionStore,
+                    authenticationManager = authenticationManager,
+                    webClientId = webClientId,
                     onOpenSession = { session ->
                         screen = when (session.status) {
                             CookingSessionStatus.ACTIVE, CookingSessionStatus.PAUSED ->
@@ -125,7 +157,9 @@ private fun SimmrApp(
             }
         }
     }
-    BackHandler(enabled = launchComplete && onboardingComplete && screen is AppScreen.Overview) {
+    BackHandler(
+        enabled = launchAnimationComplete && bootstrapComplete && onboardingComplete && screen is AppScreen.Overview,
+    ) {
         screen = when (val current = screen) {
             is AppScreen.Cooking -> AppScreen.Home
             is AppScreen.Overview -> AppScreen.Home

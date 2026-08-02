@@ -47,9 +47,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +72,7 @@ import com.inspiredevstudio.simmr.core.data.RecipeRepository
 import com.inspiredevstudio.simmr.core.data.RecipePrompt
 import com.inspiredevstudio.simmr.core.data.SettingsStore
 import com.inspiredevstudio.simmr.core.data.CookingSessionStore
+import com.inspiredevstudio.simmr.core.data.FirebaseAuthenticationManager
 import com.inspiredevstudio.simmr.core.designsystem.components.SimmrPrimaryButton
 import com.inspiredevstudio.simmr.core.designsystem.components.SimmrSecondaryButton
 import com.inspiredevstudio.simmr.core.designsystem.components.SimmrStickyFooter
@@ -85,10 +88,14 @@ import com.inspiredevstudio.simmr.core.model.CookingSession
 import com.inspiredevstudio.simmr.core.model.CookingSessionStatus
 import java.util.concurrent.TimeUnit
 import com.inspiredevstudio.simmr.feature.onboarding.ui.OnboardingRoute
+import com.inspiredevstudio.simmr.feature.auth.GoogleLoginRoute
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeRoute(
     onOpenSession: (CookingSession) -> Unit,
+    authenticationManager: FirebaseAuthenticationManager = FirebaseAuthenticationManager.instance,
+    webClientId: String = "",
     repository: RecipeRepository? = null,
     sessionStore: CookingSessionStore? = null,
 ) {
@@ -187,6 +194,8 @@ fun HomeRoute(
     if (showSettings) {
         SettingsSheet(
             settings = settings,
+            authenticationManager = authenticationManager,
+            webClientId = webClientId,
             onApiKeyChanged = viewModel::refreshApiKey,
             onDismiss = {
                 showSettings = false
@@ -576,19 +585,34 @@ internal fun SimmrTextArea(
 @Composable
 private fun SettingsSheet(
     settings: SettingsStore,
+    authenticationManager: FirebaseAuthenticationManager,
+    webClientId: String,
     onApiKeyChanged: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     var apiKey by remember { mutableStateOf(settings.apiKey().orEmpty()) }
     var isSaved by remember { mutableStateOf(settings.hasApiKey()) }
     var prompt by remember { mutableStateOf(settings.promptOverride() ?: RecipePrompt.DEFAULT) }
     var promptSaved by remember { mutableStateOf(false) }
     var editProfile by remember { mutableStateOf(false) }
+    var showLogin by remember { mutableStateOf(false) }
+    var accountError by remember { mutableStateOf<String?>(null) }
+    val currentUser by authenticationManager.currentUser.collectAsState()
+    val scope = rememberCoroutineScope()
 
     if (editProfile) {
         Box(Modifier.fillMaxSize().background(SimmrColors.CreamBackground)) {
             OnboardingRoute(onComplete = { editProfile = false }, isEditing = true)
         }
+        return
+    }
+    if (showLogin) {
+        GoogleLoginRoute(
+            webClientId = webClientId,
+            authenticationManager = authenticationManager,
+            onComplete = { showLogin = false },
+        )
         return
     }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SimmrColors.CreamBackground) {
@@ -601,6 +625,27 @@ private fun SettingsSheet(
                 Text("Settings", Modifier.weight(1f), style = SimmrTextStyles.Title, color = SimmrColors.TextDark)
                 IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Done") }
             }
+            SettingsHeader(
+                "Account",
+                currentUser?.email?.let { "Signed in as $it" }
+                    ?: "Not signed in — your recipes and cooking history stay on this device only.",
+            )
+            if (currentUser != null) {
+                SimmrSecondaryButton(
+                    onClick = {
+                        scope.launch {
+                            accountError = runCatching { authenticationManager.signOut(context) }
+                                .exceptionOrNull()?.localizedMessage
+                        }
+                    },
+                ) { Text("Sign Out", color = SimmrColors.Coral) }
+            } else {
+                SimmrSecondaryButton(onClick = { showLogin = true }) { Text("Sign In") }
+            }
+            accountError?.let {
+                Text(it, style = SimmrTextStyles.Footnote, color = SimmrColors.Coral)
+            }
+            HorizontalDivider(color = SimmrColors.Border)
             SettingsHeader("OpenAI API Key", "Simmr uses your own OpenAI key to parse recipes. It's encrypted and stored only on this device.")
             SimmrTextArea(
                 apiKey,
@@ -626,7 +671,6 @@ private fun SettingsSheet(
                 isSaved = false
                 onApiKeyChanged()
             }) { Text("Remove Key", color = SimmrColors.Coral) }
-            val context = LocalContext.current
             Text(
                 "Get an API key from platform.openai.com",
                 Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://platform.openai.com/api-keys"))) },
