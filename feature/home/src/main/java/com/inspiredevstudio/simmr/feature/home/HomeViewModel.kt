@@ -7,7 +7,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.inspiredevstudio.simmr.core.data.RecipeRepository
-import com.inspiredevstudio.simmr.core.data.SettingsStore
 import com.inspiredevstudio.simmr.core.data.CookingSessionStore
 import com.inspiredevstudio.simmr.core.model.CookingSession
 import com.inspiredevstudio.simmr.core.model.CookingSessionStatus
@@ -19,7 +18,6 @@ internal data class HomeUiState(
     val input: String = "",
     val optimizations: Set<RecipeOptimization> = emptySet(),
     val isGenerating: Boolean = false,
-    val hasApiKey: Boolean = false,
     val error: String? = null,
     val sessions: List<CookingSession> = emptyList(),
     val sessionsLoaded: Boolean = false,
@@ -33,10 +31,9 @@ internal data class HomeUiState(
 
 internal class HomeViewModel(
     private val repository: RecipeRepository,
-    private val settings: SettingsStore,
     private val sessionStore: CookingSessionStore,
 ) : ViewModel() {
-    var state by mutableStateOf(HomeUiState(hasApiKey = settings.hasApiKey()))
+    var state by mutableStateOf(HomeUiState())
         private set
 
     fun updateInput(value: String) { state = state.copy(input = value, error = null) }
@@ -47,7 +44,6 @@ internal class HomeViewModel(
             },
         )
     }
-    fun refreshApiKey() { state = state.copy(hasApiKey = settings.hasApiKey()) }
     fun refreshSessions() {
         state = state.copy(sessions = sessionStore.all().take(10), sessionsLoaded = true)
     }
@@ -78,12 +74,11 @@ internal class HomeViewModel(
 
 internal class HomeViewModelFactory(
     private val repository: RecipeRepository,
-    private val settings: SettingsStore,
     private val sessionStore: CookingSessionStore,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-        HomeViewModel(repository, settings, sessionStore) as T
+        HomeViewModel(repository, sessionStore) as T
 }
 
 internal object HomeCopy {

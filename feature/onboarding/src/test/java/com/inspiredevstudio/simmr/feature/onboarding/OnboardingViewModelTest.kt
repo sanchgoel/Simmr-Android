@@ -107,7 +107,7 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun skippingQuestionsCompletesProfileAndLeavesUnansweredQuestionsAbsent() {
+    fun skippingCompletesProfileAndLeavesRemainingQuestionsUnanswered() {
         val store = FakeStore()
         val viewModel = viewModel(store)
         val firstQuestion = viewModel.visibleQuestions.first()

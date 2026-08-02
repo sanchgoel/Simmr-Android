@@ -76,11 +76,7 @@ internal class OnboardingViewModel(
         }
     }
 
-    /**
-     * Completes first-time onboarding with the answers collected so far.
-     * Questions the user did not reach remain absent from [answers], allowing
-     * recipe personalization to fall back naturally for those fields.
-     */
+    /** Completes onboarding while leaving every unanswered question absent. */
     fun skipRemainingQuestions() {
         persist(isComplete = true)
     }

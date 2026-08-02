@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -128,13 +127,9 @@ private fun OnboardingContent(
                     }
                 },
                 onClose = onComplete,
-                onSkip = if (!viewModel.isEditing && viewModel.showsProgressBar) {
-                    {
-                        viewModel.skipRemainingQuestions()
-                        onComplete()
-                    }
-                } else {
-                    null
+                onSkip = {
+                    viewModel.skipRemainingQuestions()
+                    onComplete()
                 },
             )
 
@@ -173,7 +168,7 @@ private fun OnboardingHeader(
     isEditing: Boolean,
     onBack: () -> Unit,
     onClose: () -> Unit,
-    onSkip: (() -> Unit)?,
+    onSkip: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -204,17 +199,20 @@ private fun OnboardingHeader(
                 ) {
                     Icon(Icons.Rounded.Close, contentDescription = "Close", modifier = Modifier.size(18.dp))
                 }
-            } else if (onSkip != null) {
-                Text(
-                    text = "Skip",
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .clip(RoundedCornerShape(SimmrRadius.Sm))
-                        .clickable(onClick = onSkip)
-                        .padding(horizontal = SimmrSpacing.Xs, vertical = SimmrSpacing.Xxs),
-                    style = SimmrTextStyles.Footnote.copy(fontWeight = FontWeight.SemiBold),
-                    color = SimmrColors.TextMuted,
-                )
+            } else if (showsProgress) {
+                Surface(
+                    onClick = onSkip,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    shape = RoundedCornerShape(SimmrRadius.Sm),
+                    color = androidx.compose.ui.graphics.Color.Transparent,
+                    contentColor = SimmrColors.TextMuted,
+                ) {
+                    Text(
+                        "Skip",
+                        modifier = Modifier.padding(horizontal = SimmrSpacing.Xs, vertical = SimmrSpacing.Xxs),
+                        style = SimmrTextStyles.Footnote.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                }
             }
         }
 
